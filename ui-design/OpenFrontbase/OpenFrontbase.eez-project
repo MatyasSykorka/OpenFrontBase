@@ -7188,7 +7188,7 @@
             {
               "objID": "186f563e-3ab6-4100-bbc2-732d55a0b8f0",
               "type": "LVGLLabelWidget",
-              "left": 257,
+              "left": -108,
               "top": 367,
               "width": 68,
               "height": 29,
@@ -7224,7 +7224,8 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_font": "MONTSERRAT_26",
-                      "text_color": "#000000"
+                      "text_color": "#000000",
+                      "align": "TOP_MID"
                     }
                   }
                 }
@@ -7559,7 +7560,7 @@
             {
               "objID": "2e20c1bf-b129-45c2-f31b-9e5853698614",
               "type": "LVGLLabelWidget",
-              "left": 662,
+              "left": 297,
               "top": 367,
               "width": 68,
               "height": 29,
@@ -7597,7 +7598,8 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_font": "MONTSERRAT_26",
-                      "text_color": "#000000"
+                      "text_color": "#000000",
+                      "align": "TOP_MID"
                     }
                   }
                 }

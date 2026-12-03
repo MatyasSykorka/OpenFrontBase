@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[OpenFrontbase.eez-project]:/userPages/6",
+    "selectedUserPageObject": "[OpenFrontbase.eez-project]:/userPages/4",
     "selectedFontObject": "[OpenFrontbase.eez-project]:/fonts/0",
     "subnavigationSelectedItems": {}
   },
@@ -193,10 +193,10 @@
                 {
                   "type": "tab",
                   "id": "#8a330bdb-4c82-4d6d-80d0-beda38aca778",
-                  "name": "AgentStatus",
+                  "name": "RAM_AND_DISK",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[OpenFrontbase.eez-project]:/userPages/6",
+                    "objectPath": "[OpenFrontbase.eez-project]:/userPages/4",
                     "permanent": false
                   },
                   "icon": "svg:page"
@@ -1150,11 +1150,11 @@
           "19": {},
           "20": {},
           "21": {},
-          "22": {
+          "22": {},
+          "23": {},
+          "24": {
             "$selected": true
           },
-          "23": {},
-          "24": {},
           "25": {}
         }
       },
@@ -1186,6 +1186,9 @@
           "12": {},
           "16": {},
           "18": {},
+          "21": {
+            "$selected": true
+          },
           "24": {},
           "28": {},
           "29": {}
@@ -1215,9 +1218,7 @@
           "4": {},
           "8": {},
           "9": {},
-          "11": {
-            "$selected": true
-          },
+          "11": {},
           "16": {},
           "17": {}
         }
@@ -1249,9 +1250,7 @@
           "6": {},
           "7": {},
           "8": {},
-          "9": {
-            "$selected": true
-          },
+          "9": {},
           "10": {},
           "11": {},
           "12": {}
