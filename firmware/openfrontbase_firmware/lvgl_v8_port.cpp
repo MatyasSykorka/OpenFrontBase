@@ -638,6 +638,8 @@ static lv_disp_t *display_init(LCD *lcd)
     return lv_disp_drv_register(&disp_drv);
 }
 
+extern bool hw_controls_handle_touch_wake(bool pressed);
+
 static void touchpad_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data)
 {
     Touch *tp = (Touch *)indev_drv->user_data;
@@ -646,6 +648,10 @@ static void touchpad_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data)
     /* Read data from touch controller */
     int read_touch_result = tp->readPoints(&point, 1, 0);
     if (read_touch_result > 0) {
+        if (hw_controls_handle_touch_wake(true)) {
+            data->state = LV_INDEV_STATE_RELEASED;
+            return;
+        }
         data->point.x = point.x;
         data->point.y = point.y;
         data->state = LV_INDEV_STATE_PRESSED;
@@ -656,6 +662,7 @@ static void touchpad_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data)
             Serial.printf("[Touch] Detekovan dotyk na displeji: X=%d, Y=%d (readPoints res=%d)\n", point.x, point.y, read_touch_result);
         }
     } else {
+        hw_controls_handle_touch_wake(false);
         data->state = LV_INDEV_STATE_RELEASED;
     }
 }

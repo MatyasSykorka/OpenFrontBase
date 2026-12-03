@@ -582,7 +582,7 @@
                 {
                   "objID": "452ff282-8471-470d-8da7-649f20b0abc6",
                   "type": "LVGLLabelWidget",
-                  "left": 348,
+                  "left": 370,
                   "top": 110,
                   "width": 11,
                   "height": 18,
@@ -635,7 +635,7 @@
                 {
                   "objID": "cb6942b1-d25e-4dee-fe0c-0546a0c103af",
                   "type": "LVGLLabelWidget",
-                  "left": 348,
+                  "left": 370,
                   "top": 80,
                   "width": 11,
                   "height": 18,
@@ -7135,7 +7135,7 @@
             {
               "objID": "9e4b04b3-b539-4347-dee5-38c90cb810a0",
               "type": "LVGLLabelWidget",
-              "left": -117,
+              "left": -109,
               "top": 334,
               "width": 17,
               "height": 29,
@@ -7188,7 +7188,7 @@
             {
               "objID": "186f563e-3ab6-4100-bbc2-732d55a0b8f0",
               "type": "LVGLLabelWidget",
-              "left": 249,
+              "left": 257,
               "top": 367,
               "width": 68,
               "height": 29,
@@ -7873,7 +7873,7 @@
             {
               "objID": "8bbec76e-cd2c-4df5-a2b9-d7fae07be8b7",
               "type": "LVGLLabelWidget",
-              "left": 325,
+              "left": 0,
               "top": 15,
               "width": 150,
               "height": 33,
@@ -7908,7 +7908,8 @@
                 "definition": {
                   "MAIN": {
                     "DEFAULT": {
-                      "text_font": "MONTSERRAT_30"
+                      "text_font": "MONTSERRAT_30",
+                      "align": "TOP_MID"
                     }
                   }
                 }

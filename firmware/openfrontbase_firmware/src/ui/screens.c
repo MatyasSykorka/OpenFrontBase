@@ -121,7 +121,7 @@ void create_screen_all() {
                     // cpu_power_text_1
                     lv_obj_t *obj = lv_label_create(parent_obj);
                     objects.cpu_power_text_1 = obj;
-                    lv_obj_set_pos(obj, 348, 110);
+                    lv_obj_set_pos(obj, 370, 110);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_label_set_text_static(obj, "0");
@@ -130,7 +130,7 @@ void create_screen_all() {
                     // cpu_clock_text_1
                     lv_obj_t *obj = lv_label_create(parent_obj);
                     objects.cpu_clock_text_1 = obj;
-                    lv_obj_set_pos(obj, 348, 80);
+                    lv_obj_set_pos(obj, 370, 80);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_label_set_text_static(obj, "0");
@@ -1473,7 +1473,7 @@ void create_screen_ram_and_disk() {
             // ram_used_text
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.ram_used_text = obj;
-            lv_obj_set_pos(obj, -117, 334);
+            lv_obj_set_pos(obj, -109, 334);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_26, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_align(obj, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1484,7 +1484,7 @@ void create_screen_ram_and_disk() {
             // ram_used_label
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.ram_used_label = obj;
-            lv_obj_set_pos(obj, 249, 367);
+            lv_obj_set_pos(obj, 257, 367);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_26, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1621,9 +1621,10 @@ void create_screen_net() {
             // network_device_name_label
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.network_device_name_label = obj;
-            lv_obj_set_pos(obj, 325, 15);
+            lv_obj_set_pos(obj, 0, 15);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_align(obj, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "Net name");
         }
         {

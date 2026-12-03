@@ -1,7 +1,9 @@
 #include <Arduino.h>
 #include <esp_display_panel.hpp>
+#include <esp_lcd_panel_rgb.h>
 #include <lvgl.h>
 #include "lvgl_v8_port.h"
+#include "hw_controls.h"
 #include <ArduinoJson.h>
 #include <Preferences.h>
 
@@ -25,12 +27,35 @@ unsigned long lastStatTimeMs = 0;
 bool isBacklightOn = true;
 
 // === OPTIMALIZACE 1: NVS zápisy na Core 0 (neblokují PSRAM DMA pro RGB LCD) ===
+struct UserSettingsNvs {
+    uint8_t uiColor;
+    uint8_t indicatorColor;
+    uint8_t bgColor;
+    uint8_t lang;
+};
+
 static QueueHandle_t nvsWriteQueue = nullptr;
+static QueueHandle_t nvsSettingsQueue = nullptr;
+
+// Po každém zápisu do Flash (NVS) se na ESP32-S3 krátce pozastaví PSRAM/Flash sběrnice,
+// což může rozhodit synchronizaci RGB LCD DMA (posun obrazu). Restartem RGB panelu
+// na dalším VSYNC se obraz okamžitě srovná zpět.
+static void resyncRgbLcdAfterFlashWrite() {
+    if (board != nullptr) {
+        auto lcd = board->getLCD();
+        if (lcd != nullptr && lcd->getRefreshPanelHandle() != nullptr) {
+            esp_lcd_rgb_panel_restart(lcd->getRefreshPanelHandle());
+        }
+    }
+}
 
 static void nvsWriteTask(void *arg) {
     int screenId;
+    UserSettingsNvs userSet;
     while (true) {
-        if (xQueueReceive(nvsWriteQueue, &screenId, portMAX_DELAY) == pdTRUE) {
+        bool didWork = false;
+        if (xQueueReceive(nvsWriteQueue, &screenId, pdMS_TO_TICKS(100)) == pdTRUE) {
+            didWork = true;
             // Počkáme krátce – seskupí případné rychlé změny obrazovek
             vTaskDelay(pdMS_TO_TICKS(500));
             // Vyprázdníme frontu – vezmeme jen poslední hodnotu
@@ -39,11 +64,50 @@ static void nvsWriteTask(void *arg) {
 
             Preferences p;
             p.begin("openfront", false);
+            bool wrote = false;
             if (p.getInt("last_scr", -1) != latest) {
                 p.putInt("last_scr", latest);
+                wrote = true;
             }
             p.end();
+            if (wrote) {
+                resyncRgbLcdAfterFlashWrite();
+            }
         }
+        if (nvsSettingsQueue != nullptr && xQueueReceive(nvsSettingsQueue, &userSet, 0) == pdTRUE) {
+            didWork = true;
+            vTaskDelay(pdMS_TO_TICKS(500));
+            UserSettingsNvs latestSet = userSet;
+            while (xQueueReceive(nvsSettingsQueue, &latestSet, 0) == pdTRUE) {}
+
+            // Zabalené všechny 4 položky do jediného uint32_t -> max. 1 zápis do Flash místo 4!
+            uint32_t packed = ((uint32_t)latestSet.uiColor) |
+                              ((uint32_t)latestSet.indicatorColor << 8) |
+                              ((uint32_t)latestSet.bgColor << 16) |
+                              ((uint32_t)latestSet.lang << 24);
+
+            Preferences p;
+            p.begin("openfront", false);
+            bool wrote = false;
+            if (p.getUInt("user_set", 0xFFFFFFFFu) != packed) {
+                p.putUInt("user_set", packed);
+                wrote = true;
+            }
+            p.end();
+            if (wrote) {
+                resyncRgbLcdAfterFlashWrite();
+            }
+        }
+        if (!didWork) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+    }
+}
+
+void persist_user_settings(uint8_t uiColorIdx, uint8_t indicatorColorIdx, uint8_t bgColorIdx, uint8_t langIdx) {
+    if (nvsSettingsQueue != nullptr) {
+        UserSettingsNvs s = {uiColorIdx, indicatorColorIdx, bgColorIdx, langIdx};
+        xQueueOverwrite(nvsSettingsQueue, &s);
     }
 }
 
@@ -118,6 +182,7 @@ static void onMainBtnMatrixClick(lv_event_t *e);
 
 // === OPTIMALIZACE 1: NVS zápis přes frontu na Core 0 (neblokuje PSRAM/Flash DMA) ===
 extern "C" void persist_screen_selection(enum ScreensEnum screenId) {
+    hw_controls_on_screen_changed(screenId);
     if (nvsWriteQueue != nullptr) {
         int id = (int)screenId;
         xQueueOverwrite(nvsWriteQueue, &id);
@@ -152,17 +217,24 @@ static void onUiUpdateTimer(lv_timer_t *timer) {
     }
 }
 
+// Časovač pro čtení AW9523B (tlačítka + enkodér) uvnitř LVGL tasku (bez I2C kolize s GT911)
+static void onHardwareInputTimer(lv_timer_t *timer) {
+    hw_controls_poll_lvgl();
+}
+
 // Časovač pro pomalé blikání ukazatele teploty bílo-červeně při teplotě nad 90 °C
 static void onTempBlinkTimer(lv_timer_t *timer) {
+    lv_color_t normalColor = hw_controls_get_indicator_color();
+
     static bool isCpuRed = false;
     if (objects.cpu_arc_temp != nullptr) {
         if (telemetry.cpuTemp >= 90) {
             isCpuRed = !isCpuRed;
-            lv_color_t color = isCpuRed ? lv_color_hex(0xff0000) : lv_color_hex(0xffffff);
+            lv_color_t color = isCpuRed ? lv_color_hex(0xff0000) : normalColor;
             lv_obj_set_style_arc_color(objects.cpu_arc_temp, color, LV_PART_INDICATOR | LV_STATE_DEFAULT);
         } else if (isCpuRed) {
             isCpuRed = false;
-            lv_obj_set_style_arc_color(objects.cpu_arc_temp, lv_color_hex(0xffffff), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+            lv_obj_set_style_arc_color(objects.cpu_arc_temp, normalColor, LV_PART_INDICATOR | LV_STATE_DEFAULT);
         }
     }
 
@@ -170,11 +242,11 @@ static void onTempBlinkTimer(lv_timer_t *timer) {
     if (objects.gpu_arc_temp != nullptr) {
         if (telemetry.gpuTemp >= 90) {
             isGpuRed = !isGpuRed;
-            lv_color_t color = isGpuRed ? lv_color_hex(0xff0000) : lv_color_hex(0xffffff);
+            lv_color_t color = isGpuRed ? lv_color_hex(0xff0000) : normalColor;
             lv_obj_set_style_arc_color(objects.gpu_arc_temp, color, LV_PART_INDICATOR | LV_STATE_DEFAULT);
         } else if (isGpuRed) {
             isGpuRed = false;
-            lv_obj_set_style_arc_color(objects.gpu_arc_temp, lv_color_hex(0xffffff), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+            lv_obj_set_style_arc_color(objects.gpu_arc_temp, normalColor, LV_PART_INDICATOR | LV_STATE_DEFAULT);
         }
     }
 }
@@ -189,6 +261,7 @@ void setup() {
 
     // === OPTIMALIZACE 1: Spuštění NVS write tasku na Core 0 ===
     nvsWriteQueue = xQueueCreate(1, sizeof(int));  // xQueueOverwrite potřebuje délku 1
+    nvsSettingsQueue = xQueueCreate(1, sizeof(UserSettingsNvs));
     xTaskCreatePinnedToCore(nvsWriteTask, "nvs_wr", 4096, NULL, 1, NULL, 0);  // Core 0!
 
     // Inicializace NVS paměti – jednorázové čtení poslední obrazovky
@@ -230,6 +303,10 @@ void setup() {
 
         // Časovač pro bezpečné UI aktualizace přímo z LVGL kontextu
         lv_timer_create(onUiUpdateTimer, 100, NULL);
+
+        // Inicializace hardwarových tlačítek a enkodéru (AW9523B na sdílené I2C sběrnici)
+        hw_controls_init();
+        lv_timer_create(onHardwareInputTimer, 5, NULL);
 
         // Inicializace tapety (umístění do pozadí, hodiny a dotyková plocha do popředí)
         init_wallpaper_widget(objects.image_wallpaper, objects.clock_time, objects.home_bttn_6);
@@ -378,6 +455,7 @@ void processSerialLine(const String &line) {
 
         if (lvgl_port_lock(-1)) {
             loadScreen((enum ScreensEnum)savedScreen);
+            hw_controls_on_screen_changed((enum ScreensEnum)savedScreen);
             lvgl_port_unlock();
         }
 
@@ -391,7 +469,7 @@ void processSerialLine(const String &line) {
         lastStatTimeMs = millis();
 
         bool screenOn = doc["scr_on"] | true;
-        if (screenOn && !isBacklightOn) {
+        if (screenOn && !isBacklightOn && !hw_controls_is_manual_sleep()) {
             setBacklight(true);
         }
         else if (!screenOn && isBacklightOn) {
@@ -702,13 +780,13 @@ void updateUiWidgets() {
         if (isAll) {
             snprintf(buf, sizeof(buf), "%d GB", telemetry.ramTotalGb);
             setLabelText(objects.ram_capacity_text_1, buf);
-            snprintf(buf, sizeof(buf), "%d MB (%d %%)", telemetry.ramUsedMb, telemetry.ramLoad);
+            snprintf(buf, sizeof(buf), "%.1f GB", telemetry.ramUsedMb / 1024.0f);
             setLabelText(objects.ram_used_text_1, buf);
         }
         if (isRamDisk) {
             snprintf(buf, sizeof(buf), "%d GB", telemetry.ramTotalGb);
             setLabelText(objects.ram_capacity_text, buf);
-            snprintf(buf, sizeof(buf), "%d MB (%d %%)", telemetry.ramUsedMb, telemetry.ramLoad);
+            snprintf(buf, sizeof(buf), "%.1f GB", telemetry.ramUsedMb / 1024.0f);
             setLabelText(objects.ram_used_text, buf);
             if (objects.bar_ram_usage_indicator != nullptr) {
                 lv_bar_set_value(objects.bar_ram_usage_indicator, telemetry.ramLoad, LV_ANIM_OFF);
@@ -721,7 +799,7 @@ void updateUiWidgets() {
         if (isAll) {
             snprintf(buf, sizeof(buf), "%d GB", telemetry.diskTotalGb);
             setLabelText(objects.disk_capacity_text_1, buf);
-            snprintf(buf, sizeof(buf), "%d GB (%d %%)", telemetry.diskUsedGb, telemetry.diskUsedPct);
+            snprintf(buf, sizeof(buf), "%d GB", telemetry.diskUsedGb);
             setLabelText(objects.disk_used_text_1, buf);
             snprintf(buf, sizeof(buf), "%d °C", telemetry.diskTemp);
             setLabelText(objects.disk_temp_text_1, buf);
@@ -729,7 +807,7 @@ void updateUiWidgets() {
         if (isRamDisk) {
             snprintf(buf, sizeof(buf), "%d GB", telemetry.diskTotalGb);
             setLabelText(objects.disk_capacity_text, buf);
-            snprintf(buf, sizeof(buf), "%d GB (%d %%)", telemetry.diskUsedGb, telemetry.diskUsedPct);
+            snprintf(buf, sizeof(buf), "%d GB", telemetry.diskUsedGb);
             setLabelText(objects.disk_used_text, buf);
             snprintf(buf, sizeof(buf), "%d °C", telemetry.diskTemp);
             setLabelText(objects.disk_temp_text, buf);
